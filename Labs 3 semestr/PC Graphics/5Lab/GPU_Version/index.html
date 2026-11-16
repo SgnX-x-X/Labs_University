@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Номер группы, ФИО</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #1E1E24;
+      color: #EDF2F4;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+      user-select: none;
+    }
+    #canvas-container {
+      flex: 1;
+      position: relative;
+      background: #18181D;
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #hud {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      background: rgba(30, 30, 36, 0.85);
+      border: 1px solid #3A3D58;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 11px;
+      font-family: Consolas, monospace;
+      color: #00ADB5;
+      pointer-events: none;
+      line-height: 1.5;
+    }
+    #tip {
+      position: absolute;
+      bottom: 10px;
+      left: 14px;
+      font-size: 12px;
+      color: #8D99AE;
+      background: rgba(30, 30, 36, 0.8);
+      padding: 4px 10px;
+      border-radius: 4px;
+      pointer-events: none;
+    }
+    #sidebar {
+      width: 360px;
+      background: #2B2D42;
+      border-left: 1px solid #3A3D58;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+    }
+    .panel {
+      background: #232538;
+      border: 1px solid #3A3D58;
+      border-radius: 6px;
+      padding: 10px 12px;
+    }
+    .panel-title {
+      font-size: 12px;
+      font-weight: bold;
+      color: #00ADB5;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .sub-title {
+      font-size: 11px;
+      font-weight: bold;
+      color: #8D99AE;
+      margin-top: 6px;
+      margin-bottom: 2px;
+    }
+    .radio-group label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      margin-bottom: 4px;
+      cursor: pointer;
+    }
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 3px;
+      font-size: 12px;
+    }
+    .slider-row label {
+      width: 75px;
+      color: #EDF2F4;
+    }
+    .slider-row input[type=range] {
+      flex: 1;
+      accent-color: #00ADB5;
+      cursor: pointer;
+    }
+    .slider-row span {
+      width: 45px;
+      text-align: right;
+      font-family: Consolas, monospace;
+      color: #00E5FF;
+      font-size: 11px;
+    }
+    button.btn {
+      width: 100%;
+      background: #00ADB5;
+      color: #FFFFFF;
+      border: none;
+      border-radius: 4px;
+      padding: 7px;
+      font-weight: bold;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    button.btn:hover { background: #00FFF5; color: #1E1E24; }
+    button.btn-off {
+      background: #5C6B73;
+    }
+    button.btn-off:hover { background: #7D8C94; color: #FFF; }
+  </style>
+</head>
+<body>
+
+  <div id="canvas-container">
+    <canvas id="glcanvas"></canvas>
+    <div id="hud">
+      <div>[GPU Шейдерный конвейер: WebGL 2.0]</div>
+      <div id="hud-gpu">Видеокарта: Определение...</div>
+      <div id="hud-fps">FPS: 0 | Вершин: 0 | Треугольников: 0</div>
+    </div>
+    <div id="tip">Мышь: ЛКМ — вращение (Rx, Ry) | ПКМ — перемещение (dX, dY) | Колесико — масштаб</div>
+  </div>
+
+  <div id="sidebar">
+    <!-- Меню 1 -->
+    <div class="panel">
+      <div class="panel-title">1. Графические функции вывода</div>
+      <div class="radio-group">
+        <label><input type="radio" name="mode" value="polygons_wire" checked> Полигоны + Сетка</label>
+        <label><input type="radio" name="mode" value="polygons"> Полигоны (Шейдер)</label>
+        <label><input type="radio" name="mode" value="wireframe"> Прямые линии (Сетка)</label>
+        <label><input type="radio" name="mode" value="points"> Точки (gl.POINTS)</label>
+        <label><input type="radio" name="mode" value="all"> Все примитивы</label>
+      </div>
+      <div style="margin-top: 10px; border-top: 1px solid #3A3D58; padding-top: 8px;">
+        <div class="sub-title">Доп. задание (закраска с освещением):</div>
+        <button id="btn-lighting" class="btn" style="margin-top: 4px;">💡 Освещение: ВКЛ</button>
+      </div>
+    </div>
+
+    <!-- Меню 2 -->
+    <div class="panel">
+      <div class="panel-title">2. Аффинные преобразования</div>
+      <button id="btn-reset" class="btn" style="margin-bottom: 8px;">↺ Сбросить преобразования</button>
+
+      <div class="sub-title">Перемещение (dX, dY, dZ):</div>
+      <div class="slider-row"><label>dX:</label><input id="sl-dx" type="range" min="-250" max="250" value="0"><span id="val-dx">0</span></div>
+      <div class="slider-row"><label>dY:</label><input id="sl-dy" type="range" min="-250" max="250" value="0"><span id="val-dy">0</span></div>
+      <div class="slider-row"><label>dZ:</label><input id="sl-dz" type="range" min="-250" max="250" value="0"><span id="val-dz">0</span></div>
+
+      <div class="sub-title">Вращение (Rx, Ry, Rz):</div>
+      <div class="slider-row"><label>Rx (ось X):</label><input id="sl-rx" type="range" min="-180" max="180" value="-65"><span id="val-rx">-65°</span></div>
+      <div class="slider-row"><label>Ry (ось Y):</label><input id="sl-ry" type="range" min="-180" max="180" value="0"><span id="val-ry">0°</span></div>
+      <div class="slider-row"><label>Rz (ось Z):</label><input id="sl-rz" type="range" min="-180" max="180" value="35"><span id="val-rz">35°</span></div>
+
+      <div class="sub-title">Масштабирование (Sx, Sy, Sz):</div>
+      <div class="slider-row"><label>Общий S:</label><input id="sl-sall" type="range" min="0.2" max="2.5" step="0.05" value="1.0"><span id="val-sall">1.00</span></div>
+      <div class="slider-row"><label>Sx:</label><input id="sl-sx" type="range" min="0.2" max="2.5" step="0.05" value="1.0"><span id="val-sx">1.00</span></div>
+      <div class="slider-row"><label>Sy:</label><input id="sl-sy" type="range" min="0.2" max="2.5" step="0.05" value="1.0"><span id="val-sy">1.00</span></div>
+      <div class="slider-row"><label>Sz:</label><input id="sl-sz" type="range" min="0.2" max="2.5" step="0.05" value="1.0"><span id="val-sz">1.00</span></div>
+    </div>
+
+    <!-- Меню 3 -->
+    <div class="panel">
+      <div class="panel-title">3. Изменение параметров</div>
+      <div class="slider-row"><label>Радиус R:</label><input id="sl-r" type="range" min="50" max="200" value="120"><span id="val-r">120</span></div>
+      <div class="slider-row"><label>Сетка α:</label><input id="sl-na" type="range" min="8" max="64" step="2" value="32"><span id="val-na">32</span></div>
+      <div class="slider-row"><label>Сетка β:</label><input id="sl-nb" type="range" min="12" max="96" step="2" value="48"><span id="val-nb">48</span></div>
+    </div>
+  </div>
+
+  <script>
+    // -------------------------------------------------------------------------
+    // ИНИЦИАЛИЗАЦИЯ WEBGL КОНТЕКСТА НА GPU
+    // -------------------------------------------------------------------------
+    const canvas = document.getElementById('glcanvas');
+    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+    if (!gl) { alert('WebGL не поддерживается видеокартой/браузером'); }
+
+    // Определение реального имени видеокарты
+    const dbgExt = gl.getExtension('WEBGL_debug_renderer_info');
+    const gpuInfo = dbgExt ? gl.getParameter(dbgExt.UNMASKED_RENDERER_WEBGL) : 'Аппаратный GPU';
+    document.getElementById('hud-gpu').textContent = 'Видеокарта: ' + gpuInfo;
+
+    // Включение аппаратного теста глубины (Z-буфер на GPU)
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+
+    // -------------------------------------------------------------------------
+    // ВЕРШИННЫЙ И ФРАГМЕНТНЫЙ ШЕЙДЕРЫ (ВЫПОЛНЯЮТСЯ ПАРАЛЛЕЛЬНО НА ВИДЕОКАРТЕ)
+    // -------------------------------------------------------------------------
+    const vsSource = `
+      attribute vec3 aPosition;
+      attribute vec3 aNormal;
+      uniform mat4 uModelMatrix;
+      uniform mat4 uProjectionMatrix;
+      varying vec3 vNormal;
+      varying vec3 vPosition;
+      void main() {
+        vec4 worldPos = uModelMatrix * vec4(aPosition, 1.0);
+        gl_Position = uProjectionMatrix * worldPos;
+        // Трансформация нормали матрицей модели (3x3)
+        vNormal = mat3(uModelMatrix) * aNormal;
+        vPosition = worldPos.xyz;
+        gl_PointSize = 4.0;
+      }
+    `;
+
+    const fsSource = `
+      precision mediump float;
+      varying vec3 vNormal;
+      varying vec3 vPosition;
+      uniform vec3 uBaseColor;
+      uniform vec3 uLightDir;
+      uniform bool uEnableLighting;
+      void main() {
+        if (uEnableLighting) {
+          vec3 N = normalize(vNormal);
+          vec3 L = normalize(uLightDir);
+          float diff = max(dot(N, L), 0.0);
+          float light = 0.25 + 0.75 * diff;
+          gl_FragColor = vec4(uBaseColor * light, 1.0);
+        } else {
+          gl_FragColor = vec4(uBaseColor, 1.0);
+        }
+      }
+    `;
+
+    function compileShader(type, src) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+        console.error(gl.getShaderInfoLog(s));
+      }
+      return s;
+    }
+
+    const program = gl.createProgram();
+    gl.attachShader(program, compileShader(gl.VERTEX_SHADER, vsSource));
+    gl.attachShader(program, compileShader(gl.FRAGMENT_SHADER, fsSource));
+    gl.linkProgram(program);
+    gl.useProgram(program);
+
+    const locPos = gl.getAttribLocation(program, 'aPosition');
+    const locNorm = gl.getAttribLocation(program, 'aNormal');
+    const locModel = gl.getUniformLocation(program, 'uModelMatrix');
+    const locProj = gl.getUniformLocation(program, 'uProjectionMatrix');
+    const locColor = gl.getUniformLocation(program, 'uBaseColor');
+    const locLight = gl.getUniformLocation(program, 'uLightDir');
+    const locLighting = gl.getUniformLocation(program, 'uEnableLighting');
+
+    gl.uniform3f(locLight, 0.5, 0.7, 0.5);
+
+    // -------------------------------------------------------------------------
+    // ГЕНЕРАЦИЯ СЕТКИ «КАПЛЯ_1» (ВАРИАНТ 7) В ПАМЯТИ GPU (VBO / IBO)
+    // -------------------------------------------------------------------------
+    let vboPos = gl.createBuffer();
+    let vboNorm = gl.createBuffer();
+    let iboTri = gl.createBuffer();
+    let iboLines = gl.createBuffer();
+
+    let numTriIndices = 0;
+    let numLineIndices = 0;
+    let numVertices = 0;
+
+    function buildMesh(R, nAlpha, nBeta) {
+      const positions = [];
+      const normals = [];
+      const triIndices = [];
+      const lineIndices = [];
+
+      const dAlpha = Math.PI / nAlpha;
+      const dBeta = (2.0 * Math.PI) / nBeta;
+      const zOffset = 0.5 * R;
+
+      for (let i = 0; i <= nAlpha; i++) {
+        let alpha = i * dAlpha;
+        if (i === nAlpha) alpha = Math.PI;
+
+        // z по формуле Капля_1
+        let z = 0.0;
+        if (alpha <= Math.PI / 3.0) {
+          const denom = Math.cos(Math.PI / 3.0 - alpha);
+          z = (R * Math.cos(alpha)) / (Math.abs(denom) < 1e-6 ? 1e-6 : denom);
+        } else {
+          z = R * Math.cos(alpha);
+        }
+        z -= zOffset;
+
+        const sinA = Math.sin(alpha);
+        for (let j = 0; j < nBeta; j++) {
+          const beta = j * dBeta;
+          const x = R * sinA * Math.cos(beta);
+          const y = R * sinA * Math.sin(beta);
+          positions.push(x, y, z);
+
+          // Приблизительная нормаль (радиальная)
+          const l = Math.hypot(x, y, z) || 1.0;
+          normals.push(x / l, y / l, z / l);
+        }
+      }
+
+      function getIdx(row, col) {
+        return row * nBeta + (col % nBeta);
+      }
+
+      // Генерация полигонов (треугольников) и ребер сетки
+      for (let i = 0; i < nAlpha; i++) {
+        for (let j = 0; j < nBeta; j++) {
+          const v00 = getIdx(i, j);
+          const v01 = getIdx(i, j + 1);
+          const v11 = getIdx(i + 1, j + 1);
+          const v10 = getIdx(i + 1, j);
+
+          // Ребра
+          if (i > 0 && i < nAlpha) lineIndices.push(v00, v01);
+          lineIndices.push(v00, v10);
+
+          // Грани (два треугольника на четырехугольник)
+          if (i === 0) {
+            triIndices.push(v00, v11, v10);
+          } else if (i === nAlpha - 1) {
+            triIndices.push(v00, v01, v10);
+          } else {
+            triIndices.push(v00, v01, v11);
+            triIndices.push(v00, v11, v10);
+          }
+        }
+      }
+
+      numVertices = positions.length / 3;
+      numTriIndices = triIndices.length;
+      numLineIndices = lineIndices.length;
+
+      // Загрузка геометрии в видеопамять (GPU VRAM)
+      gl.bindBuffer(gl.ARRAY_BUFFER, vboPos);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(positions), gl.STATIC_DRAW);
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, vboNorm);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(normals), gl.STATIC_DRAW);
+
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, iboTri);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(triIndices), gl.STATIC_DRAW);
+
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, iboLines);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(lineIndices), gl.STATIC_DRAW);
+    }
+
+    // -------------------------------------------------------------------------
+    // АФФИННЫЕ МАТРИЦЫ 4x4
+    // -------------------------------------------------------------------------
+    function mat4Identity() {
+      return [
+        1, 0, 0, 0,
+        0, 1, 0, 0,
+        0, 0, 1, 0,
+        0, 0, 0, 1
+      ];
+    }
+
+    function mat4Multiply(a, b) {
+      const out = new Array(16);
+      for (let i = 0; i < 4; i++) {
+        for (let j = 0; j < 4; j++) {
+          out[i * 4 + j] =
+            a[i * 4 + 0] * b[0 * 4 + j] +
+            a[i * 4 + 1] * b[1 * 4 + j] +
+            a[i * 4 + 2] * b[2 * 4 + j] +
+            a[i * 4 + 3] * b[3 * 4 + j];
+        }
+      }
+      return out;
+    }
+
+    function mat4Perspective(fovRad, aspect, near, far) {
+      const f = 1.0 / Math.tan(fovRad / 2.0);
+      const nf = 1.0 / (near - far);
+      return [
+        f / aspect, 0, 0, 0,
+        0, f, 0, 0,
+        0, 0, (far + near) * nf, -1,
+        0, 0, (2 * far * near) * nf, 0
+      ];
+    }
+
+    function buildModelMatrix(dx, dy, dz, rxDeg, ryDeg, rzDeg, sx, sy, sz) {
+      const rx = rxDeg * Math.PI / 180;
+      const ry = ryDeg * Math.PI / 180;
+      const rz = rzDeg * Math.PI / 180;
+
+      const matS = [
+        sx, 0, 0, 0,
+        0, sy, 0, 0,
+        0, 0, sz, 0,
+        0, 0, 0, 1
+      ];
+
+      const cx = Math.cos(rx), sx_s = Math.sin(rx);
+      const matRx = [
+        1, 0, 0, 0,
+        0, cx, -sx_s, 0,
+        0, sx_s, cx, 0,
+        0, 0, 0, 1
+      ];
+
+      const cy = Math.cos(ry), sy_s = Math.sin(ry);
+      const matRy = [
+        cy, 0, sy_s, 0,
+        0, 1, 0, 0,
+        -sy_s, 0, cy, 0,
+        0, 0, 0, 1
+      ];
+
+      const cz = Math.cos(rz), sz_s = Math.sin(rz);
+      const matRz = [
+        cz, -sz_s, 0, 0,
+        sz_s, cz, 0, 0,
+        0, 0, 1, 0,
+        0, 0, 0, 1
+      ];
+
+      const matT = [
+        1, 0, 0, dx,
+        0, 1, 0, dy,
+        0, 0, 1, dz,
+        0, 0, 0, 1
+      ];
+
+      // M = T * Rz * Ry * Rx * S
+      let m = mat4Multiply(matRx, matS);
+      m = mat4Multiply(matRy, m);
+      m = mat4Multiply(matRz, m);
+      m = mat4Multiply(matT, m);
+      return m;
+    }
+
+    // Транспонирование для WebGL (column-major)
+    function mat4Transpose(m) {
+      return [
+        m[0], m[4], m[8], m[12],
+        m[1], m[5], m[9], m[13],
+        m[2], m[6], m[10], m[14],
+        m[3], m[7], m[11], m[15]
+      ];
+    }
+
+    // -------------------------------------------------------------------------
+    // ПАРАМЕТРЫ ПРИЛОЖЕНИЯ И GUI
+    // -------------------------------------------------------------------------
+    let state = {
+      mode: 'polygons_wire',
+      enableLighting: true,
+      dx: 0, dy: 0, dz: 0,
+      rx: -65, ry: 0, rz: 35,
+      sAll: 1.0, sx: 1.0, sy: 1.0, sz: 1.0,
+      radius: 120, nAlpha: 32, nBeta: 48
+    };
+
+    buildMesh(state.radius, state.nAlpha, state.nBeta);
+
+    // Связывание элементов GUI
+    const btnLighting = document.getElementById('btn-lighting');
+    btnLighting.addEventListener('click', () => {
+      state.enableLighting = !state.enableLighting;
+      btnLighting.textContent = state.enableLighting ? '💡 Освещение: ВКЛ' : '💡 Освещение: ВЫКЛ';
+      btnLighting.className = state.enableLighting ? 'btn' : 'btn btn-off';
+    });
+
+    document.querySelectorAll('input[name=mode]').forEach(r => {
+      r.addEventListener('change', e => { state.mode = e.target.value; });
+    });
+
+    function bindSlider(id, valId, key, suffix='', isFloat=false, cb=null) {
+      const sl = document.getElementById(id);
+      const val = document.getElementById(valId);
+      sl.addEventListener('input', e => {
+        state[key] = isFloat ? parseFloat(e.target.value) : parseInt(e.target.value);
+        val.textContent = (isFloat ? state[key].toFixed(2) : state[key]) + suffix;
+        if (cb) cb();
+      });
+    }
+
+    bindSlider('sl-dx', 'val-dx', 'dx');
+    bindSlider('sl-dy', 'val-dy', 'dy');
+    bindSlider('sl-dz', 'val-dz', 'dz');
+    bindSlider('sl-rx', 'val-rx', 'rx', '°');
+    bindSlider('sl-ry', 'val-ry', 'ry', '°');
+    bindSlider('sl-rz', 'val-rz', 'rz', '°');
+    bindSlider('sl-sall', 'val-sall', 'sAll', '', true, () => {
+      state.sx = state.sy = state.sz = state.sAll;
+      document.getElementById('sl-sx').value = state.sx;
+      document.getElementById('sl-sy').value = state.sy;
+      document.getElementById('sl-sz').value = state.sz;
+      document.getElementById('val-sx').textContent = state.sx.toFixed(2);
+      document.getElementById('val-sy').textContent = state.sy.toFixed(2);
+      document.getElementById('val-sz').textContent = state.sz.toFixed(2);
+    });
+    bindSlider('sl-sx', 'val-sx', 'sx', '', true);
+    bindSlider('sl-sy', 'val-sy', 'sy', '', true);
+    bindSlider('sl-sz', 'val-sz', 'sz', '', true);
+
+    const onRebuild = () => buildMesh(state.radius, state.nAlpha, state.nBeta);
+    bindSlider('sl-r', 'val-r', 'radius', '', false, onRebuild);
+    bindSlider('sl-na', 'val-na', 'nAlpha', '', false, onRebuild);
+    bindSlider('sl-nb', 'val-nb', 'nBeta', '', false, onRebuild);
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      state.dx = 0; state.dy = 0; state.dz = 0;
+      state.rx = -65; state.ry = 0; state.rz = 35;
+      state.sAll = 1.0; state.sx = 1.0; state.sy = 1.0; state.sz = 1.0;
+      ['dx','dy','dz'].forEach(k => { document.getElementById('sl-'+k).value = 0; document.getElementById('val-'+k).textContent = '0'; });
+      document.getElementById('sl-rx').value = -65; document.getElementById('val-rx').textContent = '-65°';
+      document.getElementById('sl-ry').value = 0; document.getElementById('val-ry').textContent = '0°';
+      document.getElementById('sl-rz').value = 35; document.getElementById('val-rz').textContent = '35°';
+      ['sall','sx','sy','sz'].forEach(k => { document.getElementById('sl-'+k).value = 1.0; document.getElementById('val-'+k).textContent = '1.00'; });
+    });
+
+    // Управление мышью
+    let isDragging = false;
+    let dragMode = 0; // 1 - rot, 2 - pan
+    let lastX = 0, lastY = 0;
+
+    canvas.addEventListener('mousedown', e => {
+      isDragging = true;
+      dragMode = (e.button === 2 || e.shiftKey) ? 2 : 1;
+      lastX = e.clientX;
+      lastY = e.clientY;
+    });
+    window.addEventListener('mouseup', () => { isDragging = false; });
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+    canvas.addEventListener('mousemove', e => {
+      if (!isDragging) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+
+      if (dragMode === 1) {
+        state.rx = (state.rx + dy * 0.5) % 360;
+        state.rz = (state.rz + dx * 0.5) % 360;
+        document.getElementById('sl-rx').value = Math.round(state.rx);
+        document.getElementById('val-rx').textContent = Math.round(state.rx) + '°';
+        document.getElementById('sl-rz').value = Math.round(state.rz);
+        document.getElementById('val-rz').textContent = Math.round(state.rz) + '°';
+      } else {
+        state.dx += dx;
+        state.dy -= dy;
+        document.getElementById('sl-dx').value = Math.round(state.dx);
+        document.getElementById('val-dx').textContent = Math.round(state.dx);
+        document.getElementById('sl-dy').value = Math.round(state.dy);
+        document.getElementById('val-dy').textContent = Math.round(state.dy);
+      }
+    });
+
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.08 : 0.92;
+      state.sAll = Math.max(0.2, Math.min(2.5, state.sAll * factor));
+      state.sx = state.sy = state.sz = state.sAll;
+      ['sall','sx','sy','sz'].forEach(k => {
+        document.getElementById('sl-'+k).value = state[k];
+        document.getElementById('val-'+k).textContent = state[k].toFixed(2);
+      });
+    });
+
+    // -------------------------------------------------------------------------
+    // ЦИКЛ ОТРИСОВКИ (GPU RENDER LOOP)
+    // -------------------------------------------------------------------------
+    let frameCount = 0;
+    let lastFpsTime = performance.now();
+    const hudFps = document.getElementById('hud-fps');
+
+    function render(now) {
+      requestAnimationFrame(render);
+
+      // FPS счетчик
+      frameCount++;
+      if (now - lastFpsTime >= 500) {
+        const fps = Math.round((frameCount * 1000) / (now - lastFpsTime));
+        hudFps.textContent = `FPS: ${fps} | Вершин: ${numVertices} | Треугольников: ${numTriIndices / 3}`;
+        frameCount = 0;
+        lastFpsTime = now;
+      }
+
+      // Подгонка размера холста
+      if (canvas.width !== canvas.clientWidth || canvas.height !== canvas.clientHeight) {
+        canvas.width = canvas.clientWidth;
+        canvas.height = canvas.clientHeight;
+        gl.viewport(0, 0, canvas.width, canvas.height);
+      }
+
+      gl.clearColor(0.12, 0.12, 0.14, 1.0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+      // Матрицы проецирования и модели
+      const aspect = canvas.width / canvas.height;
+      const proj = mat4Perspective(45 * Math.PI / 180, aspect, 1.0, 3000.0);
+      const model = buildModelMatrix(
+        state.dx, state.dy, state.dz - 550,
+        state.rx, state.ry, state.rz,
+        state.sx, state.sy, state.sz
+      );
+
+      gl.uniformMatrix4fv(locProj, false, new Float32Array(mat4Transpose(proj)));
+      gl.uniformMatrix4fv(locModel, false, new Float32Array(mat4Transpose(model)));
+      gl.uniform1i(locLighting, state.enableLighting ? 1 : 0);
+
+      // Подключение буферов VBO
+      gl.bindBuffer(gl.ARRAY_BUFFER, vboPos);
+      gl.enableVertexAttribArray(locPos);
+      gl.vertexAttribPointer(locPos, 3, gl.FLOAT, false, 0, 0);
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, vboNorm);
+      gl.enableVertexAttribArray(locNorm);
+      gl.vertexAttribPointer(locNorm, 3, gl.FLOAT, false, 0, 0);
+
+      const drawPoly = state.mode === 'polygons' || state.mode === 'polygons_wire' || state.mode === 'all';
+      const drawWire = state.mode === 'wireframe' || state.mode === 'polygons_wire' || state.mode === 'all';
+      const drawPts  = state.mode === 'points' || state.mode === 'all';
+
+      // 1. Отрисовка полигонов (аппаратная растеризация на GPU)
+      if (drawPoly) {
+        gl.uniform3f(locColor, 0.13, 0.58, 0.95); // Лазурно-синий
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, iboTri);
+        gl.drawElements(gl.TRIANGLES, numTriIndices, gl.UNSIGNED_SHORT, 0);
+      }
+
+      // 2. Отрисовка сетки линий
+      if (drawWire) {
+        gl.uniform1i(locLighting, 0);
+        gl.uniform3f(locColor, 0.31, 0.76, 0.97); // Светлый каркас
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, iboLines);
+        gl.drawElements(gl.LINES, numLineIndices, gl.UNSIGNED_SHORT, 0);
+        gl.uniform1i(locLighting, state.enableLighting ? 1 : 0);
+      }
+
+      // 3. Отрисовка точек
+      if (drawPts) {
+        gl.uniform1i(locLighting, 0);
+        gl.uniform3f(locColor, 0.0, 0.9, 1.0); // Неоновый циан
+        gl.drawArrays(gl.POINTS, 0, numVertices);
+        gl.uniform1i(locLighting, state.enableLighting ? 1 : 0);
+      }
+    }
+
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
