@@ -1,5 +1,4 @@
 import java.io.Serializable;
-import java.util.Arrays;
 import java.util.Random;
 
 public class Matrix implements Serializable {
@@ -47,10 +46,19 @@ public class Matrix implements Serializable {
         if (matrix == null) {
             throw new IllegalArgumentException("Матрица не может быть null!");
         }
-        return Arrays.stream(matrix.data)
-                .flatMapToDouble(Arrays::stream)
-                .filter(v -> Math.abs((long) v) % 2 == 1)
-                .sum();
+        double sum = 0;
+        for (double[] row : matrix.data) {
+            for (double v : row) {
+                if (Math.abs((long) v) % 2 == 1) {
+                    sum += v;
+                }
+            }
+        }
+        return sum;
+        // return Arrays.stream(matrix.data)
+        //         .flatMapToDouble(Arrays::stream)
+        //         .filter(v -> Math.abs((long) v) % 2 == 1)
+        //         .sum();
     }
 
     @Override

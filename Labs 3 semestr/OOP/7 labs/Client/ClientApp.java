@@ -1,3 +1,7 @@
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.net.Socket;
 import javafx.application.Application;
 import javafx.geometry.Insets;
 import javafx.scene.Scene;
@@ -11,11 +15,6 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
 import javafx.stage.Stage;
-
-import java.io.IOException;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
-import java.net.Socket;
 
 public class ClientApp extends Application {
 
@@ -115,6 +114,10 @@ public class ClientApp extends Application {
 
         if (value <= 0) {
             showError("Поле \"" + fieldName + "\" должно быть положительным числом (> 0).");
+            return null;
+        }
+        if ( value > 100){
+            showError("Поле \"" + fieldName + "\" должно быть положительным числом <100.");
             return null;
         }
 
