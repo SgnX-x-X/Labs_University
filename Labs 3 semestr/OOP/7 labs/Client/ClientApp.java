@@ -98,12 +98,6 @@ public class ClientApp extends Application {
             showError("Поле \"" + fieldName + "\" не должно быть пустым.");
             return null;
         }
-
-        if (trimmed.matches("-?\\d+[.,]\\d+")) {
-            showError("Поле \"" + fieldName + "\" должно содержать целое число, а не дробное.");
-            return null;
-        }
-
         int value;
         try {
             value = Integer.parseInt(trimmed);
@@ -112,12 +106,8 @@ public class ClientApp extends Application {
             return null;
         }
 
-        if (value <= 0) {
-            showError("Поле \"" + fieldName + "\" должно быть положительным числом (> 0).");
-            return null;
-        }
-        if ( value > 100){
-            showError("Поле \"" + fieldName + "\" должно быть положительным числом <100.");
+        if (value <= 0 || value > 100) {
+            showError("Поле \"" + fieldName + "\" должно быть положительным числом ( >0 и <100).");
             return null;
         }
 
